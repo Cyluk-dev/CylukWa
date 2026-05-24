@@ -16,7 +16,12 @@ export class AuthValidateController {
   @ApiHeader({ name: 'X-API-Key', description: 'API key to validate' })
   @ApiResponse({ status: 200, description: 'API key is valid' })
   @ApiResponse({ status: 401, description: 'Invalid or missing API key' })
-  async validate(@Headers('x-api-key') apiKey?: string): Promise<{ valid: boolean; role?: string }> {
+  async validate(
+    @Headers('x-api-key') apiKey?: string,
+    @Headers('authorization') authorization?: string,
+  ): Promise<{ valid: boolean; role?: string }> {
+    apiKey = apiKey || this.extractBearerToken(authorization);
+
     if (!apiKey) {
       return { valid: false };
     }
@@ -31,5 +36,13 @@ export class AuthValidateController {
       this.logger.warn('API key validation error', { error: error instanceof Error ? error.message : String(error) });
       return { valid: false };
     }
+  }
+
+  private extractBearerToken(authorization?: string): string | undefined {
+    if (!authorization?.startsWith('Bearer ')) {
+      return undefined;
+    }
+
+    return authorization.substring(7);
   }
 }

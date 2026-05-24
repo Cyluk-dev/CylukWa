@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Eye, EyeOff, Github } from 'lucide-react';
+import { authApi } from '../services/api';
 import './Login.css';
 
 interface LoginProps {
   onLogin: (apiKey: string) => void;
 }
+
+const assetBaseUrl = import.meta.env.BASE_URL;
 
 export function Login({ onLogin }: LoginProps) {
   const { t } = useTranslation();
@@ -24,19 +27,12 @@ export function Login({ onLogin }: LoginProps) {
     setError('');
 
     try {
-      const response = await fetch('/api/auth/validate', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-API-Key': apiKey,
-        },
-      });
+      const validation = await authApi.validate(apiKey);
 
-      if (response.ok) {
+      if (validation.valid) {
         onLogin(apiKey);
       } else {
-        const errorData = await response.json().catch(() => ({}));
-        setError(errorData.message || t('login.invalidKey'));
+        setError(validation.message || t('login.invalidKey'));
       }
     } catch {
       setError(t('login.connectionError'));
@@ -49,7 +45,7 @@ export function Login({ onLogin }: LoginProps) {
     <div className="login-container">
       <div className="login-card">
         <div className="login-logo">
-          <img src="/logo_horizontal_color_texto_azul.svg" alt="CylukWa" className="logo-icon" />
+          <img src={`${assetBaseUrl}logo_horizontal_color_texto_azul.svg`} alt="CylukWa" className="logo-icon" />
           <span className="version-info">
             {t('login.version', {
               version: __APP_VERSION__,

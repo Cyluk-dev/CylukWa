@@ -43,7 +43,13 @@ export class AuthService implements OnModuleInit {
       // Read saved API key from file if exists
       if (existsSync(API_KEY_FILE)) {
         try {
-          displayKey = readFileSync(API_KEY_FILE, 'utf-8').trim();
+          const savedKey = readFileSync(API_KEY_FILE, 'utf-8').trim();
+          const savedKeyEntity = await this.apiKeyRepository.findOne({ where: { keyHash: this.hashKey(savedKey) } });
+          if (savedKeyEntity?.isActive && (!savedKeyEntity.expiresAt || savedKeyEntity.expiresAt >= new Date())) {
+            displayKey = savedKey;
+          } else {
+            displayKey = '(saved API key file does not match the database)';
+          }
         } catch (error) {
           this.logger.warn(`Failed to read API key file: ${API_KEY_FILE}`, { error: String(error) });
           displayKey = '(check dashboard for keys)';
@@ -55,7 +61,12 @@ export class AuthService implements OnModuleInit {
 
     // Always show the welcome banner on startup
     const apiBaseUrl = process.env.BASE_URL || `http://localhost:${process.env.PORT || 2785}`;
-    const dashboardUrl = process.env.DASHBOARD_URL || `http://localhost:${process.env.DASHBOARD_PORT || 2886}`;
+    const bundledDashboardPath = join(process.cwd(), 'dist', 'dashboard', 'index.html');
+    const defaultDashboardUrl =
+      process.env.NODE_ENV === 'development' && !existsSync(bundledDashboardPath)
+        ? `http://localhost:${process.env.DASHBOARD_PORT || 2886}`
+        : `${apiBaseUrl}/cyluk-wa-dashboard`;
+    const dashboardUrl = process.env.DASHBOARD_URL || defaultDashboardUrl;
 
     this.logger.log('');
     this.logger.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');

@@ -1,7 +1,9 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import helmet from 'helmet';
+import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
 import { ShutdownService } from './common/services/shutdown.service';
 import * as dotenv from 'dotenv';
@@ -65,7 +67,7 @@ STORAGE_PATH=./data/media
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // Enable shutdown hooks for graceful shutdown
   app.enableShutdownHooks();
@@ -124,6 +126,24 @@ async function bootstrap() {
     maxAge: 86400, // 24 hours
   });
 
+  const dashboardRoute = '/cyluk-wa-dashboard';
+  const dashboardPath = path.join(process.cwd(), 'dist', 'dashboard');
+  const dashboardIndexPath = path.join(dashboardPath, 'index.html');
+
+  if (fs.existsSync(dashboardIndexPath)) {
+    app.useStaticAssets(dashboardPath, {
+      prefix: `${dashboardRoute}/`,
+    });
+
+    app.use(dashboardRoute, (req: Request, res: Response, next: NextFunction) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return next();
+      }
+
+      return res.sendFile(dashboardIndexPath);
+    });
+  }
+
   // Global prefix
   app.setGlobalPrefix('api');
 
@@ -164,6 +184,7 @@ async function bootstrap() {
 
   console.log(`🚀 CylukWa is running on: http://localhost:${port}`);
   console.log(`📚 Swagger docs: http://localhost:${port}/api/docs`);
+  console.log(`📊 Dashboard: http://localhost:${port}${dashboardRoute}`);
 }
 
 void bootstrap();

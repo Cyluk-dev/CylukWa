@@ -42,6 +42,7 @@ const allNavItems = [
 ];
 
 const themeIcons = { light: Sun, dark: Moon, system: Monitor };
+const assetBaseUrl = import.meta.env.BASE_URL;
 
 export function Layout({ onLogout, userRole }: LayoutProps) {
   const { t, i18n } = useTranslation();
@@ -95,7 +96,7 @@ export function Layout({ onLogout, userRole }: LayoutProps) {
             {isMobileOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
           <div className="mobile-brand">
-            <img src="/isotipo_color.svg" alt="CylukWa" className="sidebar-logo" />
+            <img src={`${assetBaseUrl}isotipo_color.svg`} alt="CylukWa" className="sidebar-logo" />
             <span className="brand-name">{t('common.appName')}</span>
           </div>
           <div style={{ width: 40 }} />
@@ -108,7 +109,7 @@ export function Layout({ onLogout, userRole }: LayoutProps) {
         className={`sidebar ${isCollapsed ? 'collapsed' : ''} ${isMobile ? 'mobile' : ''} ${isMobileOpen ? 'open' : ''}`}
       >
         <div className="sidebar-header">
-          <img src="/isotipo_color.svg" alt="CylukWa" className="sidebar-logo" />
+          <img src={`${assetBaseUrl}isotipo_color.svg`} alt="CylukWa" className="sidebar-logo" />
           {!isCollapsed && (
             <div className="sidebar-brand">
               <span className="brand-name">{t('common.appName')}</span>

@@ -1,7 +1,11 @@
 // API Service Layer for CylukWa Dashboard
 // Centralized API client with TypeScript types
 
-const API_BASE_URL = '/api';
+export const API_BASE_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+
+export function apiUrl(endpoint: string): string {
+  return `${API_BASE_URL}${endpoint}`;
+}
 
 // =============================================================================
 // Types
@@ -141,12 +145,18 @@ export interface Settings {
   notifications: { emailEnabled: boolean; notificationEmail: string; webhookAlerts: boolean };
 }
 
+export interface AuthValidation {
+  valid: boolean;
+  role?: 'admin' | 'operator' | 'viewer' | 'user' | 'readonly';
+  message?: string;
+}
+
 // =============================================================================
 // API Client
 // =============================================================================
 
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint}`;
+  const url = apiUrl(endpoint);
 
   // Get API key from sessionStorage for authentication
   const apiKey = sessionStorage.getItem('cylukwa_api_key');
@@ -170,6 +180,33 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   return response.json();
 }
+
+// =============================================================================
+// Auth API
+// =============================================================================
+
+export const authApi = {
+  validate: async (apiKey: string): Promise<AuthValidation> => {
+    const response = await fetch(apiUrl('/auth/validate'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-API-Key': apiKey,
+      },
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      return {
+        valid: false,
+        message: typeof data.message === 'string' ? data.message : response.statusText,
+      };
+    }
+
+    return data as AuthValidation;
+  },
+};
 
 // =============================================================================
 // Session API

@@ -30,6 +30,8 @@ Clave local por defecto:
 dev-admin-key
 ```
 
+Nota: `dev-admin-key` solo aplica en una base de datos local nueva de desarrollo. Si ya creaste keys antes, usa la key que aparece en el dashboard o en la tabla de API keys.
+
 Para los ejemplos usa estas variables:
 
 ```bash
@@ -49,6 +51,8 @@ Tambien se acepta:
 -H "Authorization: Bearer $API_KEY"
 ```
 
+`/auth/validate` tambien acepta ambos formatos.
+
 ## 2. Validar que la API key funciona
 
 ```bash
@@ -65,7 +69,7 @@ Respuesta esperada:
 }
 ```
 
-Si devuelve `valid: false`, la key no coincide con la base actual o el backend no esta corriendo.
+Si falta la key o la key es invalida/revocada/expirada, la API responde `401 Unauthorized`.
 
 ## 3. Crear una sesion de WhatsApp
 
@@ -412,7 +416,7 @@ curl "$API_URL/sessions/$SESSION_ID/messages?chatId=51999999999@c.us&limit=50" \
 Ver reacciones de un mensaje:
 
 ```bash
-curl "$API_URL/sessions/$SESSION_ID/messages/51999999999@c.us/MESSAGE_ID/reactions" \
+curl "$API_URL/sessions/$SESSION_ID/messages/51999999999%40c.us/MESSAGE_ID/reactions" \
   -H "X-API-Key: $API_KEY"
 ```
 
@@ -674,6 +678,17 @@ curl -X POST "$API_URL/sessions/$SESSION_ID/groups/$GROUP_ID/participants/promot
   }'
 ```
 
+Degradar/quitar admin:
+
+```bash
+curl -X POST "$API_URL/sessions/$SESSION_ID/groups/$GROUP_ID/participants/demote" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{
+    "participants": ["51999999999@c.us"]
+  }'
+```
+
 Cambiar nombre del grupo:
 
 ```bash
@@ -700,6 +715,13 @@ Obtener link de invitacion:
 
 ```bash
 curl "$API_URL/sessions/$SESSION_ID/groups/$GROUP_ID/invite-code" \
+  -H "X-API-Key: $API_KEY"
+```
+
+Revocar link de invitacion y generar uno nuevo:
+
+```bash
+curl -X POST "$API_URL/sessions/$SESSION_ID/groups/$GROUP_ID/invite-code/revoke" \
   -H "X-API-Key: $API_KEY"
 ```
 
@@ -732,8 +754,8 @@ curl -X POST "$API_URL/auth/api-keys" \
 Roles:
 
 ```text
-admin     Puede administrar keys y todo lo demas.
-operator  Puede crear sesiones, enviar mensajes, manejar webhooks.
+admin     Puede administrar keys, plugins, settings, infraestructura y todo lo demas.
+operator  Puede crear sesiones, enviar mensajes y manejar webhooks/grupos/contactos/canales/labels.
 viewer    Solo lectura.
 ```
 
@@ -998,6 +1020,8 @@ curl -X DELETE "$API_URL/sessions/$SESSION_ID/channels/$CHANNEL_ID" \
 
 ## 22. Plugins
 
+Habilitar, deshabilitar y configurar plugins requiere rol `admin`. Listar, ver detalle y health se pueden usar con cualquier key valida.
+
 Listar plugins:
 
 ```bash
@@ -1093,14 +1117,56 @@ curl "$API_URL/infra/engines/current" \
   -H "X-API-Key: $API_KEY"
 ```
 
-Exportar data:
+Guardar configuracion de infraestructura, requiere rol `admin` y normalmente requiere reiniciar para aplicar cambios:
+
+```bash
+curl -X PUT "$API_URL/infra/config" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{
+    "database": {
+      "type": "sqlite",
+      "builtIn": false
+    },
+    "redis": {
+      "enabled": false,
+      "builtIn": false
+    },
+    "queue": {
+      "enabled": false
+    },
+    "storage": {
+      "type": "local",
+      "localPath": "./data/media"
+    },
+    "engine": {
+      "headless": true,
+      "sessionDataPath": "./data/sessions",
+      "browserArgs": "--no-sandbox --disable-gpu"
+    }
+  }'
+```
+
+Solicitar reinicio controlado, requiere rol `admin`:
+
+```bash
+curl -X POST "$API_URL/infra/restart" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $API_KEY" \
+  -d '{
+    "profiles": [],
+    "profilesToRemove": []
+  }'
+```
+
+Exportar data, requiere rol `admin`:
 
 ```bash
 curl "$API_URL/infra/export-data" \
   -H "X-API-Key: $API_KEY"
 ```
 
-Importar data. Este endpoint reemplaza datos existentes de sesiones, webhooks, mensajes y batches:
+Importar data, requiere rol `admin`. Este endpoint reemplaza datos existentes de sesiones, webhooks, mensajes y batches:
 
 ```bash
 curl -X POST "$API_URL/infra/import-data" \
@@ -1116,14 +1182,14 @@ curl "$API_URL/infra/storage/files/count" \
   -H "X-API-Key: $API_KEY"
 ```
 
-Exportar storage:
+Exportar storage, requiere rol `admin`:
 
 ```bash
 curl "$API_URL/infra/storage/export" \
   -H "X-API-Key: $API_KEY"
 ```
 
-Importar storage desde un `.tar.gz` local al servidor:
+Importar storage desde un `.tar.gz` local al servidor, requiere rol `admin`:
 
 ```bash
 curl -X POST "$API_URL/infra/storage/import" \
@@ -1216,7 +1282,7 @@ Falta el header:
 X-API-Key: dev-admin-key
 ```
 
-`Invalid API key` o `valid: false`
+`Invalid API key` o `401 Unauthorized`
 
 La key no existe en la base actual, esta revocada, expiro o el dashboard esta apuntando a otro backend.
 
@@ -1360,6 +1426,7 @@ GET    /api/infra/status
 GET    /api/infra/engines
 GET    /api/infra/engines/current
 PUT    /api/infra/config
+POST   /api/infra/restart
 GET    /api/infra/health
 GET    /api/infra/export-data
 POST   /api/infra/import-data

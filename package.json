@@ -6,9 +6,9 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "nest build",
+    "build": "nest build && npm run dashboard:build && mkdir -p dist/dashboard && cp -R dashboard/dist/. dist/dashboard",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-    "start": "nest start",
+    "start": "node dist/main",
     "start:dev": "nest start --tsc --watch",
     "start:debug": "nest start --debug --tsc --watch",
     "start:prod": "node dist/main",

@@ -1,10 +1,11 @@
 import { Injectable, NotFoundException, UnauthorizedException, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
 import { createHash, randomBytes } from 'crypto';
-import { existsSync, writeFileSync, readFileSync } from 'fs';
+import { existsSync, writeFileSync, readFileSync, renameSync } from 'fs';
 import { join } from 'path';
 import { ApiKey, ApiKeyRole } from './entities/api-key.entity';
+import { AuditLog } from '../audit/entities/audit-log.entity';
 import { CreateApiKeyDto, UpdateApiKeyDto } from './dto';
 import { createLogger } from '../../common/services/logger.service';
 
@@ -15,11 +16,15 @@ export class AuthService implements OnModuleInit {
   private readonly logger = createLogger('AuthService');
 
   constructor(
-    @InjectRepository(ApiKey, 'main')
+    @InjectRepository(ApiKey, 'data')
     private readonly apiKeyRepository: Repository<ApiKey>,
   ) {}
 
   async onModuleInit(): Promise<void> {
+    // Migrate legacy main.sqlite data if present (upgrade path for users coming from
+    // versions where api_keys/audit_logs lived in a separate SQLite database)
+    await this.migrateFromLegacyMainSqlite();
+
     // Seed a default API key if none exist
     const count = await this.apiKeyRepository.count();
     let displayKey: string;
@@ -85,6 +90,62 @@ export class AuthService implements OnModuleInit {
     this.logger.log('');
     this.logger.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     this.logger.log('');
+  }
+
+  private async migrateFromLegacyMainSqlite(): Promise<void> {
+    const legacyPath = join(process.cwd(), 'data', 'main.sqlite');
+    if (!existsSync(legacyPath)) {
+      return;
+    }
+
+    this.logger.log('Detected legacy main.sqlite. Starting migration to unified database...');
+
+    const legacyDataSource = new DataSource({
+      type: 'sqlite',
+      database: legacyPath,
+      entities: [ApiKey, AuditLog],
+      synchronize: false,
+      logging: false,
+    });
+
+    try {
+      await legacyDataSource.initialize();
+
+      const legacyApiKeyRepo = legacyDataSource.getRepository(ApiKey);
+      const legacyAuditRepo = legacyDataSource.getRepository(AuditLog);
+
+      const legacyKeys = await legacyApiKeyRepo.find();
+      const legacyLogs = await legacyAuditRepo.find();
+
+      if (legacyKeys.length > 0) {
+        await this.apiKeyRepository.manager.transaction(async (manager) => {
+          for (const key of legacyKeys) {
+            await manager.save(ApiKey, key);
+          }
+        });
+        this.logger.log(`Migrated ${legacyKeys.length} API keys from legacy main.sqlite`);
+      }
+
+      if (legacyLogs.length > 0) {
+        await this.apiKeyRepository.manager.transaction(async (manager) => {
+          for (const log of legacyLogs) {
+            await manager.save(AuditLog, log);
+          }
+        });
+        this.logger.log(`Migrated ${legacyLogs.length} audit logs from legacy main.sqlite`);
+      }
+
+      await legacyDataSource.destroy();
+
+      const migratedName = `main.sqlite.migrated-${Date.now()}`;
+      renameSync(legacyPath, join(process.cwd(), 'data', migratedName));
+      this.logger.log(`Renamed legacy main.sqlite to ${migratedName}`);
+    } catch (error) {
+      this.logger.warn('Failed to migrate legacy main.sqlite. Continuing with empty auth tables.', {
+        error: String(error),
+      });
+      // Do not throw — we never want a migration failure to block application startup.
+    }
   }
 
   private async seedApiKey(rawKey: string, name: string, role: ApiKeyRole): Promise<ApiKey> {

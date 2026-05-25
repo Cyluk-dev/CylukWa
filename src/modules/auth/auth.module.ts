@@ -10,7 +10,7 @@ import { ApiKeyGuard } from './guards/api-key.guard';
 
 @Global()
 @Module({
-  imports: [TypeOrmModule.forFeature([ApiKey], 'main')],
+  imports: [TypeOrmModule.forFeature([ApiKey], 'data')],
   controllers: [AuthController, AuthValidateController],
   providers: [
     AuthService,

@@ -31,7 +31,7 @@ export interface AuditQueryOptions {
 @Injectable()
 export class AuditService {
   constructor(
-    @InjectRepository(AuditLog, 'main')
+    @InjectRepository(AuditLog, 'data')
     private readonly auditRepository: Repository<AuditLog>,
   ) {}
 

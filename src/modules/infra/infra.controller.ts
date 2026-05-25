@@ -139,8 +139,6 @@ export class InfraController {
 
   constructor(
     private readonly configService: ConfigService,
-    @InjectDataSource('main')
-    private readonly mainDataSource: DataSource,
     @InjectDataSource('data')
     private readonly dataDataSource: DataSource,
     private readonly engineFactory: EngineFactory,
@@ -154,10 +152,9 @@ export class InfraController {
   @ApiOperation({ summary: 'Get infrastructure status' })
   @ApiResponse({ status: 200, description: 'Infrastructure status' })
   async getStatus(): Promise<InfraStatus> {
-    // Check both database connections
-    const mainDbConnected = this.mainDataSource.isInitialized;
+    // Check database connection
     const dataDbConnected = this.dataDataSource.isInitialized;
-    const dbConnected = mainDbConnected && dataDbConnected;
+    const dbConnected = dataDbConnected;
     const dbType = this.configService.get<string>('dataDatabase.type', 'sqlite');
     const dbHost = this.configService.get<string>('dataDatabase.host', 'localhost');
 

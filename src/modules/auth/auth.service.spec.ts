@@ -46,7 +46,7 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         {
-          provide: getRepositoryToken(ApiKey, 'main'),
+          provide: getRepositoryToken(ApiKey, 'data'),
           useValue: repository,
         },
       ],

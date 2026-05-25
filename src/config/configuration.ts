@@ -18,15 +18,7 @@ export default () => ({
     enabled: process.env.CACHE_ENABLED === 'true',
   },
 
-  // Main Database configuration (always SQLite for boot config)
-  database: {
-    type: 'sqlite' as const,
-    database: './data/main.sqlite',
-    synchronize: true,
-    logging: process.env.DATABASE_LOGGING === 'true',
-  },
-
-  // Data Storage Database configuration (pluggable: SQLite, PostgreSQL, etc.)
+  // Database configuration (pluggable: SQLite, PostgreSQL, etc.)
   dataDatabase: {
     type: process.env.DATABASE_TYPE || 'sqlite',
     // SQLite path (used when type is sqlite)
